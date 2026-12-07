@@ -7,12 +7,9 @@ Eine Web-App (PWA): läuft im Vollbild vom Home-Bildschirm und auch offline.
 - `manifest.json`, `sw.js` – App-Beschreibung und Offline-Speicher
 - `icon-*.png` – App-Icons
 
-## Aufs iPhone bringen (GitHub Pages, kostenlos)
-1. Auf github.com ein neues öffentliches Repository anlegen, z. B. `woertel`.
-2. Alle Dateien dieses Ordners hochladen („Add file → Upload files“).
-3. Settings → Pages → Branch `main`, Ordner `/ (root)` → Save.
-4. Nach ca. 1 Minute ist das Spiel unter `https://<dein-name>.github.io/woertel/` erreichbar.
-5. Auf dem iPhone in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
+## Aufs iPhone bringen
+1. Das Spiel unter `https://teijan.github.io/woertel/` aufrufen.
+2. Auf dem iPhone in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
 
 Ab dann startet Wörtel wie eine App und funktioniert ohne Internet.
 
