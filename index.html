@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wörtel">
+<meta name="theme-color" content="#1d2b3a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Wörtel</title>
+<style>
+/* VOICE: ruhig, spielerisch, wie ein gutes Holzbrettspiel am Küchentisch
+   IDEA: Setzkasten mit Lettern – jede Zeile ein Steckbrett
+   PICTURE: das Spielfeld selbst, groß und zentriert, darunter die QWERTZ-Tastatur
+   COLOUR and TYPE: Nachtblau-Grund, Treffer Tannengrün, Teiltreffer Senfgelb; Red Hat Display
+   LAYOUT: eine Spalte, Titelzeile – Brett – Tastatur, füllt genau den Bildschirm */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f1ea,#14202c);--ink:light-dark(#1d2b3a,#eef2f5);
+ --tile:light-dark(#fff,#1d2b3a);--line:light-dark(#cfc8b8,#3a4c5e);--fill:light-dark(#8a8272,#7f93a6);
+ --key:light-dark(#e2dccf,#2c3d4f);--hit:#2f8a5b;--near:#d4a017;--miss:light-dark(#8d8a83,#46525e);--acc:#e2552d;--ff:"Red Hat Display",system-ui,-apple-system,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Red Hat Display",system-ui,-apple-system,sans-serif;
+ overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;
+ padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:6px;padding:8px 2px;border-bottom:1px solid var(--line)}
+h1{flex:1;margin:0;font-size:28px;font-weight:800;letter-spacing:.01em}
+h1 span{color:var(--acc)}
+.ib{width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 15px var(--ff);cursor:pointer;display:grid;place-items:center}
+.ib:focus-visible,.k:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ib svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mode{display:flex;justify-content:center;gap:6px;padding:8px 0 0}
+.mode button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:20px;padding:6px 14px;font:600 14px var(--ff);min-height:34px}
+.mode button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{flex:1;display:grid;place-items:center;padding:8px 0}
+#board{display:grid;grid-template-rows:repeat(6,1fr);gap:6px;height:min(100%,calc(min(92vw,440px)*1.2));aspect-ratio:5/6}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.t{display:grid;place-items:center;border:2px solid var(--line);border-radius:6px;background:var(--tile);
+ font-weight:800;font-size:clamp(22px,7.5vw,34px);text-transform:uppercase;container-type:size}
+.t.f{border-color:var(--fill);animation:pop .1s}
+.t.hit,.t.near,.t.miss{color:#fff;border-color:transparent}
+.t.hit{background:var(--hit)}.t.near{background:var(--near)}.t.miss{background:var(--miss)}
+.t.rev{animation:flip .45s ease both}
+.row.shake{animation:shake .4s}
+.t.win{animation:jump .5s ease both}
+@keyframes pop{50%{transform:scale(1.1)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes jump{40%{transform:translateY(-14px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#kb{display:flex;flex-direction:column;gap:7px;padding-top:4px}
+.kr{display:flex;gap:4px;justify-content:center}
+.k{flex:1;height:54px;border:0;border-radius:6px;background:var(--key);color:var(--ink);font:700 17px var(--ff);padding:0;cursor:pointer}
+.k.w{flex:1.6;font-size:13px}
+.k.hit,.k.near,.k.miss{color:#fff}.k.hit{background:var(--hit)}.k.near{background:var(--near)}.k.miss{background:var(--miss)}
+.k:active{filter:brightness(.85)}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 80px);transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#toast div{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:700;font-size:15px;transition:opacity .3s}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:center;justify-content:center;z-index:8;padding:16px}
+.ov.on{display:flex}
+.dlg{background:var(--bg);color:var(--ink);border-radius:14px;padding:22px 20px 20px;width:100%;max-width:420px;max-height:88dvh;overflow:auto;position:relative}
+.dlg h2{margin:0 0 12px;font-size:22px}
+.dlg p,.dlg li{font-size:16px}
+.x{position:absolute;right:8px;top:8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px;margin:8px 0 16px}
+.stats b{display:block;font-size:30px;font-weight:800;line-height:1.1}.stats span{font-size:13px}
+.bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
+.bar i{display:block;background:var(--miss);color:#fff;font-style:normal;text-align:right;padding:2px 8px;border-radius:3px;min-width:24px;font-weight:700}
+.bar i.cur{background:var(--hit)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:0;border-radius:10px;background:var(--hit);color:#fff;font:700 16px var(--ff);cursor:pointer;margin:12px 8px 0 0}
+.btn.alt{background:var(--key);color:var(--ink)}
+.sol{font-size:15px;margin:4px 0 0}.sol b{letter-spacing:.08em}
+.ex{display:flex;gap:4px;margin:6px 0}.ex .t{width:38px;height:38px;font-size:20px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.opt small{display:block;opacity:.75;font-size:13px}
+.sw{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--key);position:relative;flex:none;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.sw:checked{background:var(--hit)}.sw:checked::after{left:25px}
+@media(max-height:640px){.k{height:46px}h1{font-size:24px}.mode{padding-top:4px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <button class="ib" id="bHelp" aria-label="Spielregeln"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button>
+  <h1>Wört<span>el</span></h1>
+  <button class="ib" id="bStats" aria-label="Statistik"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></button>
+  <button class="ib" id="bSet" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+ </header>
+ <div class="mode">
+  <button id="mDay" aria-pressed="true">Wort des Tages</button>
+  <button id="mFree" aria-pressed="false">Freies Spiel</button>
+ </div>
+ <main><div id="board" aria-label="Spielfeld"></div></main>
+ <div id="kb"></div>
+</div>
+<div id="toast" aria-live="polite"></div>
+
+<div class="ov" id="oHelp"><div class="dlg" role="dialog" aria-label="Spielregeln">
+ <button class="ib x" data-close aria-label="Schließen">✕</button>
+ <h2>So wird gespielt</h2>
+ <p>Errate das deutsche Wort mit fünf Buchstaben in sechs Versuchen. Nach jedem Versuch zeigen die Farben, wie nah du dran bist.</p>
+ <div class="ex"><div class="t hit">B</div><div class="t">L</div><div class="t">U</div><div class="t">M</div><div class="t">E</div></div>
+ <p><b>B</b> ist im Wort und an der richtigen Stelle.</p>
+ <div class="ex"><div class="t">K</div><div class="t near">A</div><div class="t">T</div><div class="t">Z</div><div class="t">E</div></div>
+ <p><b>A</b> kommt im Wort vor, aber an anderer Stelle.</p>
+ <div class="ex"><div class="t">S</div><div class="t">T</div><div class="t">E</div><div class="t miss">I</div><div class="t">N</div></div>
+ <p><b>I</b> kommt im Wort nicht vor.</p>
+ <p>Umlaute Ä, Ö, Ü zählen als eigene Buchstaben. Das <b>Wort des Tages</b> wechselt um Mitternacht, im <b>freien Spiel</b> kannst du beliebig oft spielen.</p>
+</div></div>
+
+<div class="ov" id="oStats"><div class="dlg" role="dialog" aria-label="Statistik">
+ <button class="ib x" data-close aria-label="Schließen">✕</button>
+ <h2 id="stTitle">Statistik</h2>
+ <div id="stBody"></div>
+</div></div>
+
+<div class="ov" id="oSet"><div class="dlg" role="dialog" aria-label="Einstellungen">
+ <button class="ib x" data-close aria-label="Schließen">✕</button>
+ <h2>Einstellungen</h2>
+ <label class="opt"><span>Wörter prüfen<small>Nur Wörter aus der Wortliste zulassen</small></span><input type="checkbox" class="sw" id="oCheck"></label>
+ <label class="opt"><span>Schwerer Modus<small>Gefundene Hinweise müssen weiter genutzt werden</small></span><input type="checkbox" class="sw" id="oHard"></label>
+ <p style="font-size:13px;opacity:.75;margin-top:16px" id="wc"></p>
+</div></div>
+
+<script>
+{
+const RAW=`ABEND ACHSE ADLER AHORN AKTIE ALARM ALBUM ALTAR AMPEL ANGEL ANGST APFEL ARENA ARMUT ASCHE ATLAS
+BANDE BASIS BAUER BEERE BESEN BETON BIBEL BIENE BIRNE BLATT BLECH BLICK BLITZ BLOND BLUME BLUSE BODEN BOGEN BOHNE
+BÖRSE BRAUT BRETT BRIEF BRUST BUCHE BÜGEL BÜHNE CHAOS DAMPF DATEN DAUER DECKE DEICH DELLE DIELE DINGE DOLCH DRAHT
+DRAMA DRECK DROGE DRUCK DÜNEN EBENE ECKEN EICHE EIMER ELEND ENKEL ENTEN ERBSE ERNTE ESSIG ETAGE EULEN FABEL FADEN
+FAHNE FALKE FALTE FARBE FASER FAUST FEDER FEIER FEIGE FELGE FERNE FERSE FEUER FIBEL FIRMA FISCH FLECK FLÖTE FLUCH
+FLUSS FOLIE FORUM FRACK FRAGE FRIST FROST FUCHS FUNKE GABEL GALLE GASSE GATTE GEBET GEIGE GEIST GENIE GERTE GICHT
+GLANZ GLEIS GLÜCK GNADE GRAMM GRIFF GRILL GRUBE GRUFT GRUND GUNST GURKE HAFEN HAGEL HAKEN HALLE HAUPT HEBEL HECKE
+HEIDE HERDE HIRTE HITZE HOBEL HÖHLE HONIG HOTEL HÜGEL HÜLLE HUMOR HÜTTE IDEAL INSEL JACKE JUBEL KABEL KAKAO KAMEL
+KAMIN KANAL KANNE KANTE KAPPE KARTE KASSE KATER KATZE KEGEL KEHLE KEKSE KELCH KELLE KERZE KETTE KEULE KIOSK KISTE
+KLAGE KLANG KLAUE KLEID KLIMA KLOTZ KNALL KNAUF KNIFF KNOPF KOBRA KOHLE KOMMA KÖNIG KOPIE KRAFT KRANZ KRAUT KREIS
+KREUZ KRIEG KRONE KRÖTE KUGEL KÜCHE KUNDE KUNST KURVE KÜSTE LACHS LADEN LAGER LAKEN LAMPE LANZE LARVE LASER LATTE
+LAUNE LEBEN LEDER LEHRE LEINE LESER LEUTE LICHT LIEBE LILIE LINIE LINSE LIPPE LISTE LITER LOCKE LÜCKE LUNGE MAGEN
+MAKEL MANGO MAPPE MARKT MASKE MASSE MATTE MAUER MEILE MENGE MESSE METER MIENE MIETE MILCH MINZE MITTE MOTOR MÜCKE
+MÜHLE MUMIE MÜNZE MUSIK NABEL NACHT NADEL NAGEL NARBE NEBEL NEFFE NIERE NOTIZ NUDEL OLIVE ONKEL OPFER ORDEN ORGEL
+PAKET PALME PANNE PAPST PARTY PASTA PAUSE PEGEL PERLE PFAHL PFAND PFEIL PFERD PFLUG PFUND PILOT PILZE PIZZA PLATZ
+POKAL PREIS PRINZ PROBE PUDEL PUDER PUMPE PUPPE QUARK QUOTE RADAR RAMPE RANKE RASEN RATTE RAUCH RAUPE REGAL REGEL
+REGEN REIHE REISE RENTE RINDE ROBBE ROLLE RUDEL RUINE RUMPF RUNDE SAHNE SAITE SALAT SALBE SALON SAMEN SAUCE SCHAF
+SCHAL SCHAR SCHUH SEELE SEGEL SEIFE SEITE SERIE SIRUP SKALA SOCKE SONNE SORGE SPALT SPATZ SPECK SPIEL SPION SPORT
+SPOTT SPULE STAAT STADT STALL STAMM STAND STAUB STEIN STERN STIEL STIER STIFT STIRN STOCK STOFF STOLZ STROH STROM
+STUBE STUFE STUHL STURM SUCHE SUMME SUPPE SZENE TAFEL TANNE TANTE TASSE TASTE TAUBE TEICH TEMPO THEMA TIGER TINTE
+TISCH TITEL TOAST TONNE TORTE TRAUM TREUE TRIEB TRITT TRUHE TULPE VATER VILLA VOGEL WAAGE WACHS WAFFE WAGEN WALZE
+WANGE WANNE WÄRME WATTE WEIDE WEILE WELLE WELPE WERFT WESPE WESTE WETTE WIEGE WIESE WITWE WOCHE WOLKE WOLLE WONNE
+WUNDE WURST WÜRDE WÜRZE WÜSTE ZANGE ZEBRA ZECHE ZEHEN ZEILE ZELLE ZEUGE ZIEGE ZITAT ZUCHT ZUNGE ZWECK ZWERG
+BLASS BRAUN BREIT EIGEN FLACH FRECH FREMD FROMM GLATT GRELL KLEIN KNAPP KRANK KRUMM LEISE MILDE NACKT NOBEL PRALL
+RASCH REICH RUHIG SAUER SCHÖN SCHEU SPITZ STARK STEIL STILL WEICH WEISE
+BAUEN BETEN ERBEN ESSEN GEBEN GEHEN HABEN HOLEN HÖREN JAGEN KAUEN LEGEN LESEN LÜGEN MALEN NÄHEN RATEN REDEN RUFEN
+SAGEN SEHEN WEBEN`;
+// Eigene Wörter ergänzen: einfach oben in RAW einfügen (Großbuchstaben, genau 5 Zeichen, Umlaute erlaubt, kein ß).
+const WORDS=[...new Set(RAW.split(/\s+/).filter(w=>[...w].length===5))];
+const SET=new Set(WORDS);
+const ROWS=6,LEN=5;
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem('woertel:'+k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem('woertel:'+k,JSON.stringify(v))}catch(e){}}};
+
+// Datum lokal (nicht UTC)
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayNo=()=>{const d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,1))/864e5)};
+// Feste, gemischte Reihenfolge für das Tageswort
+function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
+const ORDER=(()=>{const a=[...WORDS],r=rng(20260101);for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a})();
+const dailyWord=()=>ORDER[((dayNo()%ORDER.length)+ORDER.length)%ORDER.length];
+
+let opts=store.get('opts',{check:false,hard:false});
+let mode=store.get('mode','day');
+let S; // aktueller Spielstand
+let busy=false;
+
+function freshState(){
+ return mode==='day'?{date:today(),answer:dailyWord(),guesses:[],cur:'',done:false,won:false}
+  :{answer:WORDS[Math.floor(Math.random()*WORDS.length)],guesses:[],cur:'',done:false,won:false};
+}
+function load(){
+ S=store.get('state-'+mode,null);
+ if(!S||(mode==='day'&&S.date!==today())||!S.answer)S=freshState();
+ save();
+}
+const save=()=>store.set('state-'+mode,S);
+
+function score(guess,ans){
+ const g=[...guess],a=[...ans],res=Array(LEN).fill('miss'),cnt={};
+ a.forEach((c,i)=>{if(g[i]===c)res[i]='hit';else cnt[c]=(cnt[c]||0)+1});
+ g.forEach((c,i)=>{if(res[i]!=='hit'&&cnt[c]>0){res[i]='near';cnt[c]--}});
+ return res;
+}
+
+// Spielfeld & Tastatur aufbauen
+const board=$('#board');
+board.innerHTML=Array.from({length:ROWS},()=>'<div class="row">'+'<div class="t"></div>'.repeat(LEN)+'</div>').join('');
+const KEYS=[['Q','W','E','R','T','Z','U','I','O','P','Ü'],['A','S','D','F','G','H','J','K','L','Ö','Ä'],['ENTER','Y','X','C','V','B','N','M','DEL']];
+$('#kb').innerHTML=KEYS.map(r=>'<div class="kr">'+r.map(k=>
+ k==='ENTER'?'<button class="k w" data-k="ENTER">Raten</button>':
+ k==='DEL'?'<button class="k w" data-k="DEL" aria-label="Löschen">⌫</button>':
+ `<button class="k" data-k="${k}">${k}</button>`).join('')+'</div>').join('');
+
+function render(){
+ const rows=board.children;
+ for(let r=0;r<ROWS;r++){
+  const g=S.guesses[r],word=g||(r===S.guesses.length?S.cur:''),res=g?score(g,S.answer):null,ch=[...word];
+  for(let c=0;c<LEN;c++){
+   const t=rows[r].children[c];
+   t.textContent=ch[c]||'';
+   t.className='t'+(res?' '+res[c]:ch[c]?' f':'');
+  }
+ }
+ const best={};const rank={miss:1,near:2,hit:3};
+ S.guesses.forEach(g=>score(g,S.answer).forEach((s,i)=>{const c=[...g][i];if(!best[c]||rank[s]>rank[best[c]])best[c]=s}));
+ document.querySelectorAll('.k[data-k]').forEach(k=>{const s=best[k.dataset.k];k.className='k'+(k.dataset.k.length>1?' w':'')+(s?' '+s:'')});
+ $('#mDay').setAttribute('aria-pressed',mode==='day');$('#mFree').setAttribute('aria-pressed',mode==='free');
+}
+
+function toast(msg,ms=1600){
+ const d=document.createElement('div');d.textContent=msg;$('#toast').prepend(d);
+ setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),300)},ms);
+}
+function shake(){const r=board.children[S.guesses.length];r.classList.remove('shake');void r.offsetWidth;r.classList.add('shake')}
+
+function hardViolation(guess){
+ const g=[...guess];
+ for(const prev of S.guesses){
+  const res=score(prev,S.answer),p=[...prev];
+  for(let i=0;i<LEN;i++){
+   if(res[i]==='hit'&&g[i]!==p[i])return `${i+1}. Buchstabe muss ${p[i]} sein`;
+   if(res[i]==='near'&&!g.includes(p[i]))return `Wort muss ${p[i]} enthalten`;
+  }
+ }
+ return '';
+}
+
+function press(k){
+ if(busy||S.done)return;
+ const cur=[...S.cur];
+ if(k==='DEL'){cur.pop();S.cur=cur.join('');render();return}
+ if(k==='ENTER'){submit();return}
+ if(/^[A-ZÄÖÜ]$/.test(k)&&cur.length<LEN){S.cur+=k;render()}
+}
+
+function submit(){
+ const w=S.cur;
+ if([...w].length<LEN){toast('Zu wenige Buchstaben');shake();return}
+ if(opts.check&&!SET.has(w)){toast('Nicht in der Wortliste');shake();return}
+ if(opts.hard){const v=hardViolation(w);if(v){toast(v);shake();return}}
+ const r=S.guesses.length;
+ S.guesses.push(w);S.cur='';
+ const won=w===S.answer,lost=!won&&S.guesses.length===ROWS;
+ if(won||lost){S.done=true;S.won=won;record(won,S.guesses.length)}
+ save();
+ busy=true;
+ const tiles=[...board.children[r].children],res=score(w,S.answer);
+ tiles.forEach((t,i)=>setTimeout(()=>{t.classList.add('rev');setTimeout(()=>{t.className='t rev '+res[i]},220)},i*250));
+ setTimeout(()=>{
+  busy=false;render();
+  if(won){tiles.forEach((t,i)=>setTimeout(()=>t.classList.add('win'),i*90));
+   toast(['Genial!','Großartig!','Super!','Stark!','Gut gemacht!','Puh, knapp!'][r],2000);setTimeout(showStats,1800)}
+  else if(lost){toast(S.answer,3000);setTimeout(showStats,1800)}
+ },LEN*250+300);
+}
+
+function record(won,n){
+ const st=store.get('stats-'+mode,{played:0,wins:0,streak:0,max:0,dist:[0,0,0,0,0,0]});
+ st.played++;
+ if(won){st.wins++;st.streak++;st.dist[n-1]++}else st.streak=0;
+ if(mode==='day'&&won&&st.last){/* Serie bricht, wenn ein Tag ausgelassen wurde */
+  const gap=(new Date(today())-new Date(st.last))/864e5;if(gap>1)st.streak=1}
+ st.max=Math.max(st.max,st.streak);st.last=today();
+ store.set('stats-'+mode,st);
+}
+
+function showStats(){
+ const st=store.get('stats-'+mode,{played:0,wins:0,streak:0,max:0,dist:[0,0,0,0,0,0]});
+ const mx=Math.max(1,...st.dist),cur=S.won?S.guesses.length:0;
+ $('#stTitle').textContent='Statistik · '+(mode==='day'?'Wort des Tages':'Freies Spiel');
+ let h=`<div class="stats"><div><b>${st.played}</b><span>Gespielt</span></div><div><b>${st.played?Math.round(st.wins/st.played*100):0}</b><span>% Siege</span></div><div><b>${st.streak}</b><span>Serie</span></div><div><b>${st.max}</b><span>Beste Serie</span></div></div>
+ <h3 style="margin:0 0 6px;font-size:16px">Verteilung der Versuche</h3>`+
+ st.dist.map((v,i)=>`<div class="bar"><span>${i+1}</span><i class="${cur===i+1?'cur':''}" style="width:${Math.max(7,v/mx*100)}%">${v}</i></div>`).join('');
+ if(S.done){
+  h+=`<p class="sol">Lösung: <b>${S.answer}</b></p><button class="btn" id="bShare">Ergebnis kopieren</button>`;
+  h+=mode==='free'?'<button class="btn alt" id="bNew">Neues Wort</button>':'<p class="sol">Neues Wort des Tages ab Mitternacht – oder spiel weiter im freien Spiel.</p>';
+ }
+ $('#stBody').innerHTML=h;
+ open('oStats');
+ $('#bShare')?.addEventListener('click',share);
+ $('#bNew')?.addEventListener('click',()=>{close();newFree()});
+}
+
+function share(){
+ const em={hit:'🟩',near:'🟨',miss:'⬜'};
+ const head=`Wörtel ${mode==='day'?'#'+(dayNo()+1)+' ':''}${S.won?S.guesses.length:'X'}/6${opts.hard?'*':''}`;
+ const txt=head+'\n\n'+S.guesses.map(g=>score(g,S.answer).map(s=>em[s]).join('')).join('\n');
+ const ok=()=>toast('In die Zwischenablage kopiert');
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches){navigator.share({text:txt}).catch(e=>{if(e.name!=='AbortError')navigator.clipboard?.writeText(txt).then(ok,()=>{})})}
+ else navigator.clipboard?.writeText(txt).then(ok,()=>toast('Kopieren nicht möglich'));
+}
+
+function newFree(){mode='free';store.set('mode',mode);S=freshState();save();render()}
+function setMode(m){if(busy)return;mode=m;store.set('mode',m);load();render()}
+
+const open=id=>$('#'+id).classList.add('on');
+const close=()=>document.querySelectorAll('.ov.on').forEach(o=>o.classList.remove('on'));
+
+// Ereignisse
+$('#kb').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){press(b.dataset.k);b.blur()}});
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='Escape'){close();return}
+ if(document.querySelector('.ov.on'))return;
+ if(e.key==='Enter'){e.preventDefault();press('ENTER')}
+ else if(e.key==='Backspace')press('DEL');
+ else if(e.key.length===1){const k=e.key.toUpperCase();if(/^[A-ZÄÖÜ]$/.test(k))press(k)}
+});
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))close()}));
+$('#bHelp').onclick=()=>open('oHelp');
+$('#bStats').onclick=showStats;
+$('#bSet').onclick=()=>open('oSet');
+$('#mDay').onclick=()=>setMode('day');
+$('#mFree').onclick=()=>{if(mode==='free'&&S.done)newFree();else setMode('free')};
+$('#oCheck').checked=opts.check;$('#oHard').checked=opts.hard;
+$('#oCheck').onchange=e=>{opts.check=e.target.checked;store.set('opts',opts)};
+$('#oHard').onchange=e=>{
+ if(S.guesses.length&&!S.done){e.target.checked=opts.hard;toast('Erst nach dieser Runde änderbar');return}
+ opts.hard=e.target.checked;store.set('opts',opts)};
+$('#wc').textContent=`Wortliste: ${WORDS.length} Wörter.`;
+// Wechselt der Tag, während die App offen ist
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='day'&&S.date!==today()){load();render()}});
+
+load();render();
+if(!store.get('seenHelp',false)){store.set('seenHelp',true);open('oHelp')}
+// Offline-Fähigkeit (nur wenn als eigene Website ausgeliefert)
+if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
