@@ -1,5 +1,5 @@
 // Speichert die App für den Offline-Betrieb. Bei Änderungen VERSION erhöhen.
-const VERSION = 'woertel-v1';
+const VERSION = 'woertel-v2';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
